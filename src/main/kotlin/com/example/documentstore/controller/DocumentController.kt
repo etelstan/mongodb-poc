@@ -1,5 +1,6 @@
 package com.example.documentstore.controller
 
+import com.example.documentstore.dto.PageRequest
 import com.example.documentstore.model.DocumentRecord
 import com.example.documentstore.service.DocumentService
 import org.springframework.http.HttpStatus
@@ -91,6 +92,32 @@ class DocumentController(private val documentService: DocumentService) {
     }
 
     /**
+     * GET endpoint for data grid display with paging, sorting, and filtering.
+     * Query parameters:
+     * - page: 0-indexed page number (default: 0)
+     * - size: page size (default: 10)
+     * - sort: field to sort by (prefix with - for descending, e.g., "-id")
+     * - filter: JSON string with filter criteria, e.g., {"category":"sample"}
+     * 
+     * Examples:
+     * GET /api/documents/grid?page=0&size=10
+     * GET /api/documents/grid?page=0&size=20&sort=id
+     * GET /api/documents/grid?page=0&size=10&sort=-id&filter={"category":"sample"}
+     * GET /api/documents/grid?page=0&size=10&filter={"tags":"demo"}
+     */
+    @GetMapping("/grid")
+    fun getDocumentsForGrid(
+        @RequestParam(defaultValue = "0") page: Int,
+        @RequestParam(defaultValue = "10") size: Int,
+        @RequestParam(required = false) sort: String?,
+        @RequestParam(required = false) filter: String?
+    ): ResponseEntity<Any> {
+        val pageRequest = PageRequest(page = page, size = size, sort = sort, filter = filter)
+        val result = documentService.getDocumentsForGrid(pageRequest)
+        return ResponseEntity.ok(result)
+    }
+
+    /**
      * DELETE endpoint to delete a document by ID
      */
     @DeleteMapping("/{id}")
@@ -99,3 +126,4 @@ class DocumentController(private val documentService: DocumentService) {
         return ResponseEntity.noContent().build()
     }
 }
+

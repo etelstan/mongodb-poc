@@ -1,12 +1,17 @@
 package com.example.documentstore.service
 
+import com.example.documentstore.dto.PageRequest
+import com.example.documentstore.dto.PageResponse
 import com.example.documentstore.model.DocumentRecord
 import com.example.documentstore.repository.DocumentRepository
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import org.springframework.data.domain.Sort
 import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
 import org.springframework.data.mongodb.core.query.Query
 import org.springframework.data.mongodb.core.query.Update
 import org.springframework.stereotype.Service
+import kotlin.math.ceil
 
 @Service
 class DocumentService(
@@ -87,5 +92,88 @@ class DocumentService(
         
         val result = mongoTemplate.updateFirst(query, update, DocumentRecord::class.java)
         return result.modifiedCount > 0
+    }
+
+    /**
+     * Query documents with paging, sorting, and filtering for data grid display.
+     * 
+     * Parameters:
+     * - page: 0-indexed page number
+     * - size: page size
+     * - sort: field name to sort by (prefix with - for descending, e.g., "-createdAt")
+     * - filter: JSON string with filter criteria, e.g., {"category":"sample","tags":"demo"}
+     */
+    fun getDocumentsForGrid(pageRequest: PageRequest): PageResponse<DocumentRecord> {
+        // Build query with filters
+        val query = Query()
+        
+        // Parse and apply filters if provided
+        if (!pageRequest.filter.isNullOrBlank()) {
+            val mapper = jacksonObjectMapper()
+            try {
+                @Suppress("UNCHECKED_CAST")
+                val filterMap = mapper.readValue(pageRequest.filter, Map::class.java) as Map<String, Any>
+                filterMap.forEach { (key, value) ->
+                    when {
+                        value is String && key == "tags" -> {
+                            // Support filtering by single tag
+                            query.addCriteria(Criteria.where(key).`in`(value))
+                        }
+                        value is String && (key == "id" || key == "category" || key == "group") -> {
+                            // Exact match for string fields
+                            query.addCriteria(Criteria.where(key).`is`(value))
+                        }
+                        value is List<*> && key == "tags" -> {
+                            // Support filtering by multiple tags (any match)
+                            query.addCriteria(Criteria.where(key).`in`(value))
+                        }
+                        else -> {
+                            // For other fields, try generic matching
+                            query.addCriteria(Criteria.where(key).`is`(value))
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                // Invalid filter JSON, ignore and return all documents
+            }
+        }
+        
+        // Get total count before paging
+        val totalElements = mongoTemplate.count(query, DocumentRecord::class.java)
+        
+        // Apply sorting
+        if (!pageRequest.sort.isNullOrBlank()) {
+            val sortField = pageRequest.sort
+            val sortOrder = if (sortField.startsWith("-")) {
+                // Descending sort
+                Sort.Order.desc(sortField.substring(1))
+            } else {
+                // Ascending sort
+                Sort.Order.asc(sortField)
+            }
+            query.with(Sort.by(sortOrder))
+        }
+        
+        // Apply paging
+        val skip = pageRequest.page * pageRequest.size
+        query.skip(skip.toLong()).limit(pageRequest.size)
+        
+        // Execute query
+        val content = mongoTemplate.find(query, DocumentRecord::class.java)
+        
+        // Calculate pagination metadata
+        val totalPages = ceil(totalElements.toDouble() / pageRequest.size).toInt()
+        val hasNextPage = pageRequest.page < (totalPages - 1)
+        val hasPreviousPage = pageRequest.page > 0
+        
+        return PageResponse(
+            content = content,
+            page = pageRequest.page,
+            size = pageRequest.size,
+            totalElements = totalElements,
+            totalPages = totalPages,
+            hasNextPage = hasNextPage,
+            hasPreviousPage = hasPreviousPage
+        )
     }
 }

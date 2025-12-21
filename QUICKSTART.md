@@ -51,6 +51,21 @@ Search by nested property (example):
 curl "http://localhost:8080/api/documents/search?path=content.title&value=My%20Document"
 ```
 
+Display data in a grid with paging (page 0, 10 items per page):
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10"
+```
+
+Display data grid sorted by category (descending):
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10&sort=-category"
+```
+
+Display data grid filtered by category:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10&filter=%7B%22category%22:%22sample%22%7D"
+```
+
 ## 5. Stop Services
 
 Stop MongoDB:

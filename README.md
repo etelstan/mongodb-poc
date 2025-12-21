@@ -327,6 +327,76 @@ This endpoint performs server-side atomic partial updates without requiring a fu
 - This is more efficient than GET + PUT for large documents since MongoDB handles the update atomically server-side
 - Only modified fields are transmitted over the network
 
+### 9. Data Grid Display (Paging, Sorting, Filtering)
+
+**Endpoint**: `GET /api/documents/grid?page={page}&size={size}&sort={field}&filter={json}`
+
+This endpoint is optimized for displaying data in client-side data grids. It supports:
+- **Paging**: Offset-based pagination with page number and size
+- **Sorting**: Sort by any field in ascending or descending order
+- **Filtering**: Filter by multiple field values using JSON syntax
+
+**Query Parameters:**
+- `page` — 0-indexed page number (default: 0)
+- `size` — Number of records per page (default: 10)
+- `sort` — Field to sort by; prefix with `-` for descending order (e.g., `-id` for descending by id)
+- `filter` — URL-encoded JSON object with field:value pairs (e.g., `{"category":"sample","group":"group-001"}`)
+
+**Examples:**
+
+Get first page with default size:
+```
+GET /api/documents/grid?page=0&size=10
+```
+
+Sort by category descending:
+```
+GET /api/documents/grid?page=0&size=10&sort=-category
+```
+
+Filter by category:
+```
+GET /api/documents/grid?page=0&size=10&filter={"category":"sample"}
+```
+
+Filter by multiple conditions and sort:
+```
+GET /api/documents/grid?page=0&size=20&sort=id&filter={"category":"sample","group":"group-001"}
+```
+
+Filter by tag:
+```
+GET /api/documents/grid?page=0&size=10&filter={"tags":"demo"}
+```
+
+**Response**: 200 OK
+```json
+{
+  "content": [
+    {
+      "id": "doc-001",
+      "content": {"title": "Document 1"},
+      "category": "sample",
+      "tags": ["demo"],
+      "group": "group-001"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 42,
+  "totalPages": 5,
+  "hasNextPage": true,
+  "hasPreviousPage": false
+}
+```
+
+**Notes:**
+- `totalElements` is the total number of matching documents (before paging)
+- `totalPages` is calculated as `ceil(totalElements / size)`
+- Use `hasNextPage` and `hasPreviousPage` to enable/disable navigation buttons in your UI
+- Filtering is case-sensitive for exact string matches
+- MongoDB supports efficient paging with `skip()` and `limit()` operators
+
 ## Testing with cURL
 
 ### Create a document group:
@@ -410,6 +480,33 @@ curl -X PATCH http://localhost:8080/api/documents/doc-001 \
 ### Search by property:
 ```bash
 curl "http://localhost:8080/api/documents/search?path=content.title&value=Test%20Document"
+```
+
+### Data grid with paging:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10"
+```
+
+### Data grid with sorting:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10&sort=category"
+```
+
+### Data grid with descending sort:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10&sort=-id"
+```
+
+### Data grid with filtering:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=10&filter=%7B%22category%22:%22test%22%7D"
+```
+
+(Note: The filter parameter needs to be URL-encoded. The example above is `{"category":"test"}`)
+
+### Data grid with sorting and filtering:
+```bash
+curl "http://localhost:8080/api/documents/grid?page=0&size=20&sort=id&filter=%7B%22category%22:%22test%22,%22group%22:%22group-001%22%7D"
 ```
 
 ### Retrieve all:
