@@ -62,6 +62,35 @@ class DocumentController(private val documentService: DocumentService) {
     }
 
     /**
+     * GET endpoint to retrieve documents by tag(s).
+     * Accepts one or more tags and returns documents where tags array contains any of the specified tags.
+     * Example: GET /api/documents/by-tags?tags=sample,demo
+     */
+    @GetMapping("/by-tags")
+    fun getDocumentsByTags(@RequestParam tags: String): ResponseEntity<List<DocumentRecord>> {
+        val tagArray = tags.split(",").map { it.trim() }.toTypedArray()
+        val documents = documentService.getDocumentsByTags(tagArray)
+        return ResponseEntity.ok(documents)
+    }
+
+    /**
+     * PATCH endpoint to partially update a document by ID.
+     * Performs server-side atomic update without full read-modify-write cycle.
+     * Request body is a map of fields to update: { "category": "new-value", "content.title": "new-title" }
+     * To unset/remove a field, pass null as value: { "category": null }
+     */
+    @PatchMapping("/{id}")
+    fun partialUpdateDocument(@PathVariable id: String, @RequestBody updates: Map<String, Any?>): ResponseEntity<Void> {
+        val filterNulls = updates.filterValues { it != null }
+        val success = documentService.partialUpdateDocument(id, filterNulls as Map<String, Any>)
+        return if (success) {
+            ResponseEntity.noContent().build()
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+
+    /**
      * DELETE endpoint to delete a document by ID
      */
     @DeleteMapping("/{id}")
